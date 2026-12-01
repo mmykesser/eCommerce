@@ -9,6 +9,14 @@ import { ICartDocument } from '../../interfaces/entities/cart.interface';
 vi.mock('../../models/Cart');
 vi.mock('../../models/Product');
 
+const createMockCart = (items: Array<{ product: string; quantity: number }> = [], totalPrice = 0) =>
+  ({
+    items,
+    totalPrice,
+    save: vi.fn(),
+    populate: vi.fn(),
+  }) as unknown as ICartDocument;
+
 describe('CartService', () => {
   let cartService: CartService;
 
@@ -44,12 +52,7 @@ describe('CartService', () => {
         price: 100,
         stock: 10,
       } as unknown as IProductDocument;
-      const mockCart = {
-        items: [],
-        totalPrice: 0,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart();
 
       vi.mocked(ProductModel.findById).mockResolvedValue(mockProduct);
       vi.mocked(CartModel.findOne).mockResolvedValue(mockCart);
@@ -69,12 +72,7 @@ describe('CartService', () => {
         price: 100,
         stock: 10,
       } as unknown as IProductDocument;
-      const mockCart = {
-        items: [{ product: 'prod-1', quantity: 1 }],
-        totalPrice: 100,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'prod-1', quantity: 1 }], 100);
 
       vi.mocked(ProductModel.findById).mockResolvedValue(mockProduct);
       vi.mocked(CartModel.findOne).mockResolvedValue(mockCart);
@@ -94,12 +92,7 @@ describe('CartService', () => {
         price: 100,
         stock: 3,
       } as unknown as IProductDocument;
-      const mockCart = {
-        items: [{ product: 'prod-1', quantity: 2 }],
-        totalPrice: 200,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'prod-1', quantity: 2 }], 200);
 
       vi.mocked(ProductModel.findById).mockResolvedValue(mockProduct);
       vi.mocked(CartModel.findOne).mockResolvedValue(mockCart);
@@ -117,12 +110,7 @@ describe('CartService', () => {
     });
 
     it('should throw NotFoundError if product is not in the cart', async () => {
-      const mockCart = {
-        items: [{ product: 'other-prod', quantity: 1 }],
-        totalPrice: 100,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'other-prod', quantity: 1 }], 100);
 
       vi.mocked(CartModel.findOne).mockResolvedValue(mockCart);
 
@@ -131,12 +119,7 @@ describe('CartService', () => {
     });
 
     it('should remove item from cart when quantity is 0', async () => {
-      const mockCart = {
-        items: [{ product: 'prod-1', quantity: 2 }],
-        totalPrice: 200,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'prod-1', quantity: 2 }], 200);
 
       vi.mocked(CartModel.findOne).mockResolvedValue(mockCart);
 
@@ -150,12 +133,7 @@ describe('CartService', () => {
     });
 
     it('should throw ConflictError if requested quantity exceeds product stock', async () => {
-      const mockCart = {
-        items: [{ product: 'prod-1', quantity: 1 }],
-        totalPrice: 100,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'prod-1', quantity: 1 }], 100);
 
       const mockProduct = {
         _id: 'prod-1',
@@ -171,12 +149,7 @@ describe('CartService', () => {
     });
 
     it('should update item quantity and recalculate total price', async () => {
-      const mockCart = {
-        items: [{ product: 'prod-1', quantity: 1 }],
-        totalPrice: 100,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'prod-1', quantity: 1 }], 100);
 
       const mockProduct = {
         _id: 'prod-1',
@@ -204,15 +177,13 @@ describe('CartService', () => {
     });
 
     it('should remove item from cart and recalculate total price', async () => {
-      const mockCart = {
-        items: [
+      const mockCart = createMockCart(
+        [
           { product: 'prod-1', quantity: 2 },
           { product: 'prod-2', quantity: 1 },
         ],
-        totalPrice: 250,
-        save: vi.fn(),
-        populate: vi.fn(),
-      } as unknown as ICartDocument;
+        250,
+      );
 
       const remainingProduct = {
         _id: 'prod-2',
@@ -235,10 +206,7 @@ describe('CartService', () => {
 
   describe('getCart', () => {
     it('should return existing populated cart', async () => {
-      const mockCart = {
-        items: [{ product: 'prod-1', quantity: 2 }],
-        totalPrice: 200,
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'prod-1', quantity: 2 }], 200);
 
       const mockPopulate = vi.fn().mockResolvedValue(mockCart);
       vi.mocked(CartModel.findOne).mockReturnValue({
@@ -253,18 +221,13 @@ describe('CartService', () => {
     });
 
     it('should create and return an empty cart if cart does not exist', async () => {
-      const newCart = {
-        user: 'user-1',
-        items: [],
-        totalPrice: 0,
-      } as unknown as ICartDocument;
+      const newCart = createMockCart();
 
       vi.mocked(CartModel.findOne).mockReturnValue({
         populate: vi.fn().mockResolvedValue(null),
       } as unknown as ReturnType<typeof CartModel.findOne>);
 
-      //create() has overloads, cast to avoid a TS error
-
+      // create() has overloads, cast to avoid a TS error
       vi.mocked(CartModel.create).mockResolvedValue(newCart as never);
 
       const result = await cartService.getCart('user-1');
@@ -286,11 +249,7 @@ describe('CartService', () => {
     });
 
     it('should clear all items, reset totalPrice to 0 and save cart', async () => {
-      const mockCart = {
-        items: [{ product: 'prod-1', quantity: 2 }],
-        totalPrice: 200,
-        save: vi.fn(),
-      } as unknown as ICartDocument;
+      const mockCart = createMockCart([{ product: 'prod-1', quantity: 2 }], 200);
 
       vi.mocked(CartModel.findOne).mockResolvedValue(mockCart);
 
